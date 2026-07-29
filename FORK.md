@@ -74,8 +74,17 @@ GPL-3, and not in this tree). See "Licensing" below.
 
 ## Branches
 
-`main` only, matching the other radiantlab forks. Upstream's working branch is
-`master`; the `*-stable` release branches are not carried here.
+Work happens on `main`, which is the default branch. Upstream's working branch
+is `master`, renamed here to match the other radiantlab forks.
+
+Upstream's twelve `*-stable` release branches came across with the fork and are
+not used. They can go whenever convenient:
+
+```sh
+for b in 0.11 0.12 0.13 0.14 0.15 0.16 0.17 0.18 0.19 0.20 0.21 0.22; do
+  git push origin --delete "$b-stable"
+done
+```
 
 ```sh
 git remote add upstream https://github.com/LibRaw/LibRaw.git   # once
@@ -133,6 +142,13 @@ native speed (~2.0 s vs ~1.0 s per frame).
 | wasm vs native **`-ffp-contract=off`** | frames 1-5 identical; 6-10 differ by 1 to 28 bytes |
 | wasm run 1 vs wasm run 2 | **identical** |
 | wasm under node vs wasm in a browser | **identical** |
+| stock native vs the `dcraw_emu` binary HDRICalibrationTool shipped in May 2025 | **identical** |
+
+That last row matters for the cutover. This tree is 82 commits past LibRaw
+0.22.0 and the shipped binary is over a year old, so the two could easily have
+disagreed on TIFF metadata or decode. They do not, byte for byte, which means
+replacing the bundled binary with a build from this fork changes nothing for
+existing users on the native path.
 
 So most of the gap is arm64 FMA contraction, exactly as found for the Radiance
 tools: arm64 fuses `a*b+c` into one instruction with a single rounding step and
@@ -175,9 +191,12 @@ million.
 about.** FMA is a code-generation choice and a compiler flag removes it. A libm
 difference is not reachable by any flag; removing it would mean bundling a
 correctly-rounded `pow`. The wasm build is nonetheless **reproducible**, which
-is the property that actually matters: it is deterministic run to run, and
-because wasm MVP has no FMA it gives the same answer on every architecture and
-in every browser. See
+is the property that actually matters: it is deterministic run to run, identical
+under node and in a browser, and the same on every architecture. The build
+passes `-ffp-contract=off` so that last part is stated rather than inherited --
+wasm MVP has no FMA, but relaxed SIMD's `f32x4.relaxed_madd` may fuse at the
+engine's discretion, so the guarantee should not rest on emcc happening not to
+vectorise. See
 [radiantlab/HDRICalibrationTool#235](https://github.com/radiantlab/HDRICalibrationTool/issues/235)
 for the same argument applied to hdrgen's JPEG IDCT.
 

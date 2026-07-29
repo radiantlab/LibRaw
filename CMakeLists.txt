@@ -98,6 +98,20 @@ if(EMSCRIPTEN)
     target_compile_options(raw PUBLIC -fexceptions)
     target_link_options(raw PUBLIC -fexceptions)
 
+    # Reproducibility across engines, stated rather than inherited.
+    #
+    # wasm MVP has no fused multiply-add, so nothing here contracts a*b+c today
+    # and this flag changes no output byte (verified: the reference frame's
+    # digest is unchanged with and without it). But that guarantee currently
+    # rests on emcc not vectorising by default, not on anything we asked for:
+    # relaxed SIMD adds f32x4.relaxed_madd, which an engine may fuse or not at
+    # its own discretion. If -msimd128 or -mrelaxed-simd is ever added here,
+    # identical output on every browser would quietly stop being guaranteed.
+    #
+    # It also makes the native and wasm recipes symmetric: FORK.md's comparison
+    # is against a native build with this same flag.
+    target_compile_options(raw PUBLIC -ffp-contract=off)
+
     foreach(_tool ${LIBRAW_TOOLS})
         target_link_options(${_tool} PRIVATE
             # dcraw's unpack paths carry sizeable automatic arrays; the 64 KB
