@@ -1,11 +1,11 @@
-> **Note — this fork adds a WebAssembly build of `dcraw_emu`.**
+> **Note: this fork adds a WebAssembly build of `dcraw_emu`.**
 >
 > Upstream's sources need no patching at all: every optional dependency
 > self-guards behind a preprocessor macro, so not defining them is enough, and
 > an `emcmake` configure succeeds on the first attempt with the tree unmodified.
-> What upstream does not ship is a CMake build — `README.cmake` redirects to
+> What upstream does not ship is a CMake build. `README.cmake` redirects to
 > [LibRaw/LibRaw-cmake](https://github.com/LibRaw/LibRaw-cmake), unsupported
-> since 2014 — so this fork adds one file, `CMakeLists.txt`, and changes nothing
+> since 2014, so this fork adds one file, `CMakeLists.txt`, and changes nothing
 > else.
 >
 > It replaces LibRaw-cmake rather than vendoring it: ~700 of its 737 lines are

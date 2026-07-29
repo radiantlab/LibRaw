@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LibRaw wasm browser smoke test</title>
+<pre id="log"></pre>
+<script type="module">
+// Instantiates the browser build of dcraw_emu and drives it down the error
+// path. That is deliberate rather than a compromise: no RAW fixture is needed
+// to exercise the whole embedding contract, which is what this test is about.
+//
+//   - the module instantiates at all
+//   - FS is reachable from JS, so input can be staged before main() runs
+//   - INVOKE_RUN is off, so main() has not already run by now
+//   - callMain returns the process exit code
+//   - exception catching is linked in, so a bad file returns rather than aborts
+//
+// Numerical correctness is not in scope here; see FORK.md.
+const el = document.getElementById("log");
+const out = (s) => { el.textContent += s + "\n"; };
+const result = { ok: false };
+
+try {
+  const mod = (await import("./lib/dcraw_emu.js")).default;
+  const M = await mod();
+
+  M.FS.mkdir("/w");
+  M.FS.chdir("/w");
+
+  // If INVOKE_RUN were on, main() would already have run at instantiation --
+  // before this file existed -- and the run below would be the second call.
+  M.FS.writeFile("/w/junk.bin", new TextEncoder().encode("not a raw file"));
+  out("staged " + M.FS.readFile("/w/junk.bin").length + " bytes into MEMFS");
+
+  // No shell in wasm: close fd 2 and reopen, since Emscripten hands out the
+  // lowest free descriptor. dcraw_emu writes its diagnostic to stderr.
+  M.FS.close(M.FS.streams[2]);
+  M.FS.open("/w/err.txt", "w");
+
+  const code = M.callMain([
+    "-T", "-o", "1", "-W", "-j", "-q", "3",
+    "-g", "2", "0", "-t", "0", "-b", "1.1",
+    "-Z", "/w/out.tiff", "/w/junk.bin",
+  ]);
+  out("exit code: " + code);
+
+  // FS must still be usable here: EXIT_RUNTIME=1 tears the runtime down when
+  // main returns, and if it took the filesystem with it there would be no way
+  // to retrieve output at all.
+  const stderr = new TextDecoder().decode(M.FS.readFile("/w/err.txt")).trim();
+  out("stderr: " + stderr);
+
+  const peakMiB = (M.HEAPU8.length / 1048576).toFixed(1);
+  out("heap high-water mark: " + peakMiB + " MiB");
+
+  Object.assign(result, {
+    // A clean rejection is the pass condition. An abort would have thrown out
+    // of callMain and landed in the catch below instead.
+    ok: code !== 0 && stderr.includes("Cannot open"),
+    code, stderr, peakMiB,
+  });
+} catch (e) {
+  out("ERROR: " + (e && e.stack ? e.stack : e));
+  result.error = String(e);
+}
+window.__smoke = result;
+</script>

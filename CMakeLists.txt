@@ -85,11 +85,18 @@ if(EMSCRIPTEN)
     # LibRaw reports every I/O and format error by throwing
     # (LIBRAW_EXCEPTION_IO_EOF and friends) and catches in ~78 places. emcc
     # disables exception catching by default, which turns each of those catches
-    # into an abort -- so a truncated or unrecognised file would take the whole
+    # into an abort -- so a truncated or unrecognised file takes the whole
     # module down instead of returning an error code. Needed at compile *and*
     # link time.
-    add_compile_options(-fexceptions)
-    add_link_options(-fexceptions)
+    #
+    # target_compile_options rather than add_compile_options, deliberately:
+    # add_compile_options only affects targets created *after* it, and this
+    # block sits below add_library/add_executable, so the directory-scoped form
+    # silently does nothing. That failure is invisible until a malformed file
+    # reaches the module, which is exactly when it matters least to discover it.
+    # PUBLIC propagates the flag from the library to every tool linking it.
+    target_compile_options(raw PUBLIC -fexceptions)
+    target_link_options(raw PUBLIC -fexceptions)
 
     foreach(_tool ${LIBRAW_TOOLS})
         target_link_options(${_tool} PRIVATE

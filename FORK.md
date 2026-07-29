@@ -132,6 +132,7 @@ native speed (~2.0 s vs ~1.0 s per frame).
 | wasm vs **stock native** (arm64, FMA on) | frames 1-5 identical; 6-10 differ by 16 to 704 bytes |
 | wasm vs native **`-ffp-contract=off`** | frames 1-5 identical; 6-10 differ by 1 to 28 bytes |
 | wasm run 1 vs wasm run 2 | **identical** |
+| wasm under node vs wasm in a browser | **identical** |
 
 So most of the gap is arm64 FMA contraction, exactly as found for the Radiance
 tools: arm64 fuses `a*b+c` into one instruction with a single rounding step and
@@ -197,13 +198,38 @@ No pixel changes exponent, and the mean luminance -- which is what becomes
 `COMPUTED_VERTICAL_ILLUMINANCE` downstream -- agrees to nine significant
 figures.
 
+### In a browser, on a real CR2
+
+`build-web` was driven in headless Chromium against `capt10.CR2`, staged into
+MEMFS by JS and run through `callMain` with the pipeline's argument list:
+
+```
+fetched CR2:               26,010,200 bytes
+heap after instantiate:    16.0 MiB
+heap after staging input:  16.0 MiB
+exit code:                 0   (1.9 s)
+heap high-water mark:      266.1 MiB   (6.5% of the wasm32 ceiling)
+output TIFF:               67,293,432 bytes
+sha256:                    8137c98ac37c930c3fdaf5be0fc1d17fe40985dc5faa7411dc06d1f6a78af2ab
+```
+
+Three things worth keeping:
+
+- The browser output is **byte-identical to the NODERAWFS build**, same digest.
+  The virtual filesystem changes nothing about the numbers.
+- **266 MiB peak, a twelfth of the wasm32 budget.** Memory was the open risk in
+  [#237](https://github.com/radiantlab/HDRICalibrationTool/issues/237); it is not
+  a constraint. Frames are converted one at a time, and each stage gets a fresh
+  module instance, so this is the whole per-frame cost.
+- Staging the 26 MB input **did not grow the heap at all**, 16.0 MiB before and
+  after. MEMFS keeps file bytes outside wasm linear memory, confirming what
+  [#234](https://github.com/radiantlab/HDRICalibrationTool/issues/234) found for
+  the Radiance tools. Input size does not compete with the working set.
+
 ### Not yet done
 
-Browser-tab execution. `build-web` links, and its embedding mechanism is the
-same one verified for the Radiance tools, but `dcraw_emu.wasm` has never been
-instantiated in a browser. Memory has not been measured against the wasm32
-ceiling either; a 5796x3870 CR2 at `-q 3` should be a few hundred MB, but that
-is an estimate rather than a measurement.
+Nothing in this repository. Wiring `dcraw_emu` into HDRICalibrationTool's
+TypeScript pipeline so RAW inputs actually reach it is tracked there.
 
 ## Licensing
 
