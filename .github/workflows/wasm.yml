@@ -112,6 +112,11 @@ jobs:
       # different throw: a real RAW header that then runs out of data.
       - name: Non-RAW and truncated input must fail cleanly, not abort
         run: |
+          # GitHub runs steps as `bash -e`, so errexit is already on and
+          # `set -uo pipefail` does not turn it off. Every command below is
+          # *expected* to exit nonzero, so it has to go off explicitly or the
+          # step dies on the first successful rejection.
+          set +e
           set -uo pipefail
           printf 'not a raw file at all\n' > junk.bin
           head -c 4096 /dev/urandom > trunc.CR2
@@ -145,6 +150,9 @@ jobs:
 
       - name: Usage banner runs and exits
         run: |
+          # As above: dcraw_emu with no arguments prints usage and exits
+          # nonzero, which is correct and must not fail the step.
+          set +e
           set -uo pipefail
           node wasm-bin/dcraw_emu.js > usage.txt 2>&1
           grep -q "dcraw emulator" usage.txt || {
