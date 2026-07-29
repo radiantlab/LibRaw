@@ -1,3 +1,25 @@
+> **Note — this fork adds a WebAssembly build of `dcraw_emu`.**
+>
+> Upstream's sources need no patching at all: every optional dependency
+> self-guards behind a preprocessor macro, so not defining them is enough, and
+> an `emcmake` configure succeeds on the first attempt with the tree unmodified.
+> What upstream does not ship is a CMake build — `README.cmake` redirects to
+> [LibRaw/LibRaw-cmake](https://github.com/LibRaw/LibRaw-cmake), unsupported
+> since 2014 — so this fork adds one file, `CMakeLists.txt`, and changes nothing
+> else.
+>
+> It replaces LibRaw-cmake rather than vendoring it: ~700 of its 737 lines are
+> `find_package()` probes for LCMS, JasPer, libjpeg, zlib, OpenMP and RawSpeed,
+> all of which this build turns off. OpenMP in particular has to stay off, since
+> threads in wasm mean `SharedArrayBuffer` and therefore COOP/COEP headers from
+> whatever serves the `.wasm`.
+>
+> On the 10-frame reference CR2 bracket the wasm output is byte-identical to a
+> native build with `-ffp-contract=off` for every demosaic except AHD (`-q 3`),
+> where ~14 pixels of 22.4 million differ because macOS libm and musl disagree
+> on `pow()` in the last ulp. Full detail, including why that does not survive
+> into the merged HDR, is in [FORK.md](FORK.md).
+
 # LibRaw
 ## Library for reading and processing of RAW digicam images
 
