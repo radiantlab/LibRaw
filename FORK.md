@@ -116,7 +116,7 @@ emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DLIBRAW_WASM_NODERAW
 cmake --build build-web --target dcraw_emu -j8
 ```
 
-Both wasm variants produce a 786 KB `.wasm`.
+Both wasm variants produce an 837 KB `.wasm`.
 
 ## Status
 
@@ -244,6 +244,31 @@ Three things worth keeping:
   after. MEMFS keeps file bytes outside wasm linear memory, confirming what
   [#234](https://github.com/radiantlab/HDRICalibrationTool/issues/234) found for
   the Radiance tools. Input size does not compete with the working set.
+
+### Ten instances do not accumulate
+
+266 MiB is per instance, and a consumer creates a fresh one per frame because
+`EXIT_RUNTIME=1` allows only one `main()` per module. Since a heap never shrinks
+within an instance, the real question is whether ten frames means ten live
+heaps. Ten sequential conversions in one tab:
+
+```
+run  1  exit 0  2.0s  wasm heap 266.1 MiB  js heap 284.8 MiB  digest same
+run  2  exit 0  1.5s  wasm heap 266.1 MiB  js heap 348.3 MiB  digest same
+run  3  exit 0  1.5s  wasm heap 266.1 MiB  js heap 655.6 MiB  digest same
+run  4  exit 0  1.5s  wasm heap 266.1 MiB  js heap 442.8 MiB  digest same
+...
+run 10  exit 0  1.5s  wasm heap 266.1 MiB  js heap 592.0 MiB  digest same
+```
+
+**They do not.** The wasm heap is flat at 266.1 MiB, because each instance gets
+its own, and the JS heap oscillates between 285 and 700 MiB rather than climbing
+(655 down to 442, 699 down to 516). Non-monotonic is the signature of instances
+being collected between frames. A ten-frame bracket peaks near 700 MiB, not the
+2.6 GB ten retained heaps would cost.
+
+Every run produced the same digest, so nothing about instance reuse perturbs the
+numbers either.
 
 ### Not yet done
 
