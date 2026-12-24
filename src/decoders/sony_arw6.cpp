@@ -1,8 +1,12 @@
 /* -*- C++ -*-
  * Copyright 2026 LibRaw LLC (info@libraw.org)
- * Copyright (C) 2026 Jiang Yaogeng (Sony ARW6 CRAW HQ decoder;
- *   code generated with assistance from GLM-5)
- *
+ * Copyright 2026 Jiang Yaogeng ( https://github.com/y-g-jiang )
+ 
+  Sony Compressed/Compressed HQ file decoder
+  Kindly provided by Jiang Yaogeng  for inclusion in the library 
+  via this pull request: https://github.com/LibRaw/LibRaw/pull/824
+  code generated with assistance from GLM-5
+
  LibRaw is free software; you can redistribute it and/or modify
  it under the terms of the one of two licenses as you choose:
 
@@ -1400,6 +1404,8 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
   const int low_start = guarded_height ? 1 : 0;
   const int low_count = low_rows - low_start;
 
+  sony_arw6_require(low_count > 0);
+
   std::vector<SonyArw6Plane> g0 =
       sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                      header.coded_width, coded_height, 0, 0);
@@ -1451,6 +1457,8 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
         sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                        header.coded_width, coded_height, group,
                                        0);
+    sony_arw6_require(planes.size() == 3);
+
     if (guarded_height)
     {
       if (group == 1)
@@ -1470,6 +1478,7 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
     planes = sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                             header.coded_width, coded_height,
                                             group, 1);
+    sony_arw6_require(planes.size() == 3);
     if (guarded_height)
     {
       if (group == 1)
@@ -1490,6 +1499,7 @@ static SonyArw6DecodedTile sony_arw6_decode_stream_tile(const uchar *stream,
     planes = sony_arw6_decode_packet_arrays(stream, stream_size, dir,
                                             header.coded_width, coded_height,
                                             group, 2);
+    sony_arw6_require(planes.size() == 3);
     if (guarded_height)
     {
       if (group == 1)

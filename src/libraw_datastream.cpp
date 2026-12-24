@@ -1,6 +1,6 @@
 /* -*- C++ -*-
  * File: libraw_datastream.cpp
- * Copyright 2008-2025 LibRaw LLC (info@libraw.org)
+ * Copyright 2008-2026 LibRaw LLC (info@libraw.org)
  *
  * LibRaw C++ interface (implementation)
 
@@ -464,7 +464,7 @@ int LibRaw_buffer_datastream::jpeg_src(void *jpegdata)
 
 // == LibRaw_bigfile_datastream
 LibRaw_bigfile_datastream::LibRaw_bigfile_datastream(const char *fname)
-    : filename(fname)
+    : filename(fname),_fsize(0)
 #ifdef LIBRAW_WIN32_UNICODEPATHS
       ,
       wfilename()
@@ -498,7 +498,7 @@ LibRaw_bigfile_datastream::LibRaw_bigfile_datastream(const char *fname)
 
 #ifdef LIBRAW_WIN32_UNICODEPATHS
 LibRaw_bigfile_datastream::LibRaw_bigfile_datastream(const wchar_t *fname)
-    : filename(), wfilename(fname)
+    : filename(), _fsize(0), wfilename(fname)
 {
   if (wfilename.size() > 0)
   {
@@ -556,11 +556,23 @@ int LibRaw_bigfile_datastream::seek(INT64 o, int whence)
 #if defined(_WIN32)
 #ifdef WIN32SECURECALLS
   return _fseeki64(f, o, whence);
+#elif defined(__MINGW32__)
+  return fseeko64(f, o, whence);
 #else
-  return fseek(f, (long)o, whence);
+  if (o < INT64(LONG_MIN))
+	 return fseek(f, LONG_MIN, whence);
+  else if(o> INT64(LONG_MAX))
+	return fseek(f, LONG_MAX, whence);
+  else
+	return fseek(f, (long)o, whence);
 #endif
 #elif (defined(__ANDROID__) && __ANDROID_API__ < 24)
-  return fseek(f, o, whence);
+  if (o < INT64(LONG_MIN))
+    return fseek(f, LONG_MIN, whence);
+  else if (o > INT64(LONG_MAX))
+    return fseek(f, LONG_MAX, whence);
+  else
+    return fseek(f, o, whence);
 #else
   return fseeko(f, o, whence);
 #endif
@@ -572,6 +584,8 @@ INT64 LibRaw_bigfile_datastream::tell()
 #if defined(_WIN32)
 #ifdef WIN32SECURECALLS
   return _ftelli64(f);
+#elif defined(__MINGW32__)
+  return ftello64(f);
 #else
   return ftell(f);
 #endif

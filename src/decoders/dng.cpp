@@ -1,5 +1,5 @@
 /* -*- C++ -*-
- * Copyright 2019-2025 LibRaw LLC (info@libraw.org)
+ * Copyright 2019-2026 LibRaw LLC (info@libraw.org)
  *
  LibRaw uses code from dcraw.c -- Dave Coffin's raw photo decoder,
  dcraw.c is copyright 1997-2018 by Dave Coffin, dcoffin a cybercom o net.
@@ -21,9 +21,10 @@
 void LibRaw::vc5_dng_load_raw_placeholder()
 {
     // placeholder only, real decoding implemented in GPR SDK
-    if(!dng_version)
-    	throw LIBRAW_EXCEPTION_IO_EOF; // never reached
-    throw LIBRAW_EXCEPTION_UNSUPPORTED_FORMAT;
+	if (!dng_version)
+		throw LIBRAW_EXCEPTION_IO_EOF; // Never reached: it is just to fool global function optimizer
+    else
+      throw LIBRAW_EXCEPTION_UNSUPPORTED_FORMAT;
 }
 void LibRaw::jxl_dng_load_raw_placeholder()
 {
@@ -82,6 +83,8 @@ void LibRaw::lossless_dng_load_raw()
       switch (jh.algo)
       {
       case 0xc1:
+		if (tiff_samples > 1)
+			throw LIBRAW_EXCEPTION_IO_CORRUPT;
         jh.vpred[0] = 16384;
         getbits(-1);
         for (jrow = 0; jrow + 7 < (unsigned)jh.high; jrow += 8)
@@ -197,11 +200,30 @@ void LibRaw::lossy_dng_load_raw()
   ushort cur[4][256];
   double coeff[9], tot;
 
+  // Initialize the whole curve table with the default gamma curve first:
+  // an OpcodeList2 tag (meta_offset) carrying zero opcodes, or none of type
+  // PolynomialMap(8), must not leave cur[][] uninitialized.
+  gamma_curve(1 / 2.4, 12.92, 1, 255);
+  FORC4 memcpy(cur[c], curve, sizeof cur[0]);
+
   if (meta_offset)
   {
+	int ifdindex = find_ifd_by_offset(data_offset);
     fseek(ifp, meta_offset, SEEK_SET);
     order = 0x4d4d;
     ntags = get4();
+	if (ifdindex >= 0 && tiff_ifd[ifdindex].dng_levels.rawopcodes[1].len > 0)
+	{
+		if (ntags > tiff_ifd[ifdindex].dng_levels.rawopcodes[1].len / 16) // Each opcode is 16 bytes or more
+			ntags = tiff_ifd[ifdindex].dng_levels.rawopcodes[1].len / 16;
+	}
+	else
+	{
+		if (ntags > 1024 * 256) // Opcode data limited tp 4M per opcode at tiff parser
+			ntags = 1024 * 256;
+	}
+    if (INT64(ntags) * 16 > ifp->size() - ftell(ifp)) // There can be no valid tags beyond the end of the file, 
+      ntags = 0;                                      // and an incomplete list is no better than no list at all.
     while (ntags--)
     {
       opcode = get4();
@@ -228,11 +250,6 @@ void LibRaw::lossy_dng_load_raw()
       }
     }
     order = sorder;
-  }
-  else
-  {
-    gamma_curve(1 / 2.4, 12.92, 1, 255);
-    FORC4 memcpy(cur[c], curve, sizeof cur[0]);
   }
 
   struct jpeg_error_mgr pub;

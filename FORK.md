@@ -116,7 +116,7 @@ emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Release -DLIBRAW_WASM_NODERAW
 cmake --build build-web --target dcraw_emu -j8
 ```
 
-Both wasm variants produce an 837 KB `.wasm`.
+Both wasm variants produce an 896 KB `.wasm`.
 
 ## Status
 
@@ -155,6 +155,13 @@ tools: arm64 fuses `a*b+c` into one instruction with a single rounding step and
 wasm MVP has no FMA, so it must round twice. The control confirms it -- stock
 native vs `-ffp-contract=off` native reproduces 676 of the 704 differing bytes
 on frame 10 on its own.
+
+### After the December 2026 sync
+
+Merging upstream `master` at `2dba4761` (Snapshot202611) left the output
+unchanged: the browser build converts all ten frames of the same CR2 bracket to
+TIFFs byte-identical to the previous build's. The native comparison above was
+not repeated.
 
 ### The residual is AHD's cube-root table, and no flag fixes it
 
