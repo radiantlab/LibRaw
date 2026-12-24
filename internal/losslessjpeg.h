@@ -1,6 +1,6 @@
 /* -*- C++ -*-
  * File: huffmandec.h
- * Copyright (C) 2024-2025 Alex Tutubalin, LibRaw LLC
+ * Copyright (C) 2024-2026 Alex Tutubalin, LibRaw LLC
  *
    Lossless JPEG decoder
 
@@ -133,6 +133,7 @@ struct BitPumpJpeg : public BitPump
 
 
 const uint32_t LIBRAW_DECODE_CACHE_BITS = 13;
+const uint32_t LIBRAW_DECODE_CACHE_MASK = (1<< LIBRAW_DECODE_CACHE_BITS)-1;
 const uint64_t LIBRAW_CACHE_PRESENT_FLAG = 0x100000000L;
 
 struct HuffTable
@@ -143,6 +144,7 @@ struct HuffTable
 	bool dng_bug;
 	bool disable_cache;
 	uint32_t nbits;
+	uint32_t mask;
     std::vector<uint32_t> hufftable; // len:8 << 16| huffval:8  << 8 | shift:8
 	std::vector<uint64_t> decodecache;
 	bool initialized;
@@ -151,7 +153,7 @@ struct HuffTable
 
 	int32_t decode(BitPump& pump)
     {
-      uint64_t cached = disable_cache ? 0 : decodecache[pump.peek(LIBRAW_DECODE_CACHE_BITS)];
+      uint64_t cached = disable_cache ? 0 : decodecache[pump.peek(LIBRAW_DECODE_CACHE_BITS) & LIBRAW_DECODE_CACHE_MASK];
       if (cached & LIBRAW_CACHE_PRESENT_FLAG)
       {
         uint32_t _bits = (cached >> 16) & 0xff;
@@ -188,7 +190,7 @@ struct HuffTable
     uint32_t len(BitPump & pump) //bits:8, len:8, shift:8
     {
       uint32_t code = pump.peek(nbits);
-      uint32_t huffdata = hufftable[code];
+      uint32_t huffdata = hufftable[code & mask];
       uint32_t _bits = (huffdata >> 16) & 0xff;
       pump.consume(_bits);
       return huffdata;
